@@ -1,0 +1,167 @@
+{
+  "name": "@youmenomi/ts-toolkit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Small TypeScript utilities for real-time apps, in browsers and Node: ordering, optimistic updates, dedupe, memo, retry, money formatting and baccarat roadmaps.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./order-guard": {
+      "types": "./dist/order-guard.d.ts",
+      "import": "./dist/order-guard.js"
+    },
+    "./decorate-kit": {
+      "types": "./dist/decorate-kit.d.ts",
+      "import": "./dist/decorate-kit.js"
+    },
+    "./decorate-kit/abort": {
+      "types": "./dist/decorate-kit/abort.d.ts",
+      "import": "./dist/decorate-kit/abort.js"
+    },
+    "./decorate-kit/retry": {
+      "types": "./dist/decorate-kit/retry.d.ts",
+      "import": "./dist/decorate-kit/retry.js"
+    },
+    "./decorate-kit/memo": {
+      "types": "./dist/decorate-kit/memo.d.ts",
+      "import": "./dist/decorate-kit/memo.js"
+    },
+    "./decorate-kit/single": {
+      "types": "./dist/decorate-kit/single.d.ts",
+      "import": "./dist/decorate-kit/single.js"
+    },
+    "./decorate-kit/debounce": {
+      "types": "./dist/decorate-kit/debounce.d.ts",
+      "import": "./dist/decorate-kit/debounce.js"
+    },
+    "./decorate-kit/throttle": {
+      "types": "./dist/decorate-kit/throttle.d.ts",
+      "import": "./dist/decorate-kit/throttle.js"
+    },
+    "./moving-average": {
+      "types": "./dist/moving-average.d.ts",
+      "import": "./dist/moving-average.js"
+    },
+    "./trigger-gate": {
+      "types": "./dist/trigger-gate.d.ts",
+      "import": "./dist/trigger-gate.js"
+    },
+    "./safe-catcher": {
+      "types": "./dist/safe-catcher.d.ts",
+      "import": "./dist/safe-catcher.js"
+    },
+    "./watchdog": {
+      "types": "./dist/watchdog.d.ts",
+      "import": "./dist/watchdog.js"
+    },
+    "./ws-client": {
+      "types": "./dist/ws-client.d.ts",
+      "import": "./dist/ws-client.js"
+    },
+    "./pull-kit": {
+      "types": "./dist/pull-kit.d.ts",
+      "import": "./dist/pull-kit.js"
+    },
+    "./pass-queue": {
+      "types": "./dist/pass-queue.d.ts",
+      "import": "./dist/pass-queue.js"
+    },
+    "./optimistic-updater": {
+      "types": "./dist/optimistic-updater.d.ts",
+      "import": "./dist/optimistic-updater.js"
+    },
+    "./data-routing": {
+      "types": "./dist/data-routing.d.ts",
+      "import": "./dist/data-routing.js"
+    },
+    "./combinations": {
+      "types": "./dist/combinations.d.ts",
+      "import": "./dist/combinations.js"
+    },
+    "./selection-limit": {
+      "types": "./dist/selection-limit.d.ts",
+      "import": "./dist/selection-limit.js"
+    },
+    "./roadmap": {
+      "types": "./dist/roadmap.d.ts",
+      "import": "./dist/roadmap.js"
+    },
+    "./number-format": {
+      "types": "./dist/number-format.d.ts",
+      "import": "./dist/number-format.js"
+    },
+    "./decimal-math": {
+      "types": "./dist/decimal-math.d.ts",
+      "import": "./dist/decimal-math.js"
+    },
+    "./ratio-dimensions": {
+      "types": "./dist/ratio-dimensions.d.ts",
+      "import": "./dist/ratio-dimensions.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "vitest",
+    "test": "vitest run --coverage",
+    "ts:check": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "build": "vite build",
+    "check:package": "publint && attw --pack . --profile esm-only",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run ts:check && pnpm run test && pnpm run build && pnpm run check:package",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,mjs}": [
+      "eslint --max-warnings 0",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml}": "prettier --write"
+  },
+  "license": "MIT",
+  "packageManager": "pnpm@12.3.4",
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@eslint/js": "^10.0.1",
+    "@microsoft/api-extractor": "^7.61.2",
+    "@types/big.js": "^7.0.0",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/eslint-plugin": "^1.6.28",
+    "big.js": "^7.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "mobx": "^6.16.1",
+    "pichu": "^0.4.1",
+    "prettier": "^3.10.3",
+    "publint": "^0.3.25",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vite-plugin-dts": "^5.1.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "big.js": "^7.0.0",
+    "mobx": "^6.0.0",
+    "pichu": "^0.4.1"
+  },
+  "peerDependenciesMeta": {
+    "big.js": {
+      "optional": true
+    },
+    "mobx": {
+      "optional": true
+    },
+    "pichu": {
+      "optional": true
+    }
+  }
+}
