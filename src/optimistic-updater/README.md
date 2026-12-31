@@ -151,4 +151,5 @@ console.log(table.state); // { banker: 120 }
 ## 注意
 
 - `reduce` 必須回傳新的狀態，不能直接修改傳入的物件。
+- `confirm(staged, undefined)` 等同沒有傳入狀態。狀態本身可能是 `undefined` 時，請改用 `null` 表示。
 - 已確認的操作依確認的順序套用。操作的先後會影響結果時，請搭配 [`pass-queue`](../pass-queue/README.md) 依序確認。

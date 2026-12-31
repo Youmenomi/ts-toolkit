@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { plus } from '../decimal-math';
+import { PassQueue } from '../pass-queue';
 import { OptimisticUpdater } from '.';
 
 type Cart = Readonly<Record<string, number>>;
@@ -109,7 +110,7 @@ describe('OptimisticUpdater', () => {
     expect(cart.confirmed).toEqual({ tea: 10 });
   });
 
-  it('shows the same state whether or not confirmations arrive in order', () => {
+  it('shows the same state in whatever order additions are confirmed', () => {
     const run = (order: number[]) => {
       const cart = new OptimisticUpdater({
         initial: { tea: 1 },
@@ -126,6 +127,31 @@ describe('OptimisticUpdater', () => {
       return seen;
     };
     expect(run([3, 1, 0, 2])).toEqual(run([0, 1, 2, 3]));
+  });
+
+  it('needs a PassQueue when the order of the actions matters', async () => {
+    const run = async (settle: (task: Promise<void>) => Promise<void>) => {
+      const cart = new OptimisticUpdater({ initial: { tea: 1 }, reduce });
+      const send = async (action: Action, answer: Promise<void>) => {
+        const staged = cart.stage(action);
+        await settle(answer);
+        cart.confirm(staged);
+      };
+      let answerClear!: () => void;
+      const late = new Promise<void>((resolve) => {
+        answerClear = resolve;
+      });
+      const clear = send({ type: 'clear' }, late);
+      const added = send(add(2), Promise.resolve());
+      await new Promise((resolve) => setTimeout(resolve));
+      answerClear();
+      await Promise.all([clear, added]);
+      return cart.state;
+    };
+    const queue = new PassQueue();
+    expect(await run((answer) => queue.run(() => answer))).toEqual({ tea: 2 });
+    // Without it, the clear is confirmed last and takes the added tea with it.
+    expect(await run((answer) => answer)).toEqual({});
   });
 
   describe('with the rules of a betting table', () => {
