@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { OrderGuard, OriginOrderGuard } from '.';
 
@@ -53,17 +53,68 @@ describe('OriginOrderGuard', () => {
     expect(seen).toEqual([]);
     guard.initValue('k', 2, () => seen.push(2));
     expect(seen).toEqual([2, 5]);
+    guard.updateValue('k', 4, () => seen.push(4));
+    expect(seen).toEqual([2, 5]);
   });
 
-  it("replays every newer update in order in 'multi' mode", () => {
-    const guard = new OriginOrderGuard<string>('multi');
+  it('ignores what is older than the initial value or the last update', () => {
+    const guard = new OriginOrderGuard<string>();
     const seen: number[] = [];
-    for (const o of [5, 1, 3]) guard.updateValue('k', o, () => seen.push(o));
+    guard.updateValue('k', 1, () => seen.push(1));
     guard.initValue('k', 2, () => seen.push(2));
-    expect(seen).toEqual([2, 3, 5]);
-    guard.updateValue('k', 4, () => seen.push(4));
-    guard.updateValue('k', 6, () => seen.push(6));
-    expect(seen).toEqual([2, 3, 5, 6]);
+    for (const o of [4, 3, 5]) guard.updateValue('k', o, () => seen.push(o));
+    expect(seen).toEqual([2, 4, 5]);
+  });
+
+  it('does not let a held update replace a newer one made by the initial value', () => {
+    const guard = new OriginOrderGuard<string>();
+    const seen: number[] = [];
+    guard.updateValue('k', 3, () => seen.push(3));
+    guard.initValue('k', 2, () => {
+      seen.push(2);
+      guard.updateValue('k', 4, () => seen.push(4));
+    });
+    expect(seen).toEqual([2, 4]);
+  });
+
+  describe('when an order is repeated', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    // Not expected to happen, so one of the two may be a different update that is now lost.
+    it.each(['before', 'after'])(
+      'keeps the first update and warns, %s the initial value',
+      (when) => {
+        const warn = vi.spyOn(console, 'warn').mockReturnValue();
+        const guard = new OriginOrderGuard<string>();
+        const seen: string[] = [];
+        const init = () => guard.initValue('k', 2, () => seen.push('init'));
+        if (when === 'after') init();
+        guard.updateValue('k', 5, () => seen.push('first'));
+        expect(warn).not.toHaveBeenCalled();
+        guard.updateValue('k', 5, () => seen.push('second'));
+        if (when === 'before') init();
+        expect(seen).toEqual(['init', 'first']);
+        expect(warn.mock.calls).toEqual([
+          [expect.any(String), { key: 'k', order: 5, group: undefined }],
+        ]);
+      },
+    );
+
+    it('does not warn about late updates, nor about one the initial value already includes', () => {
+      const warn = vi.spyOn(console, 'warn').mockReturnValue();
+      const guard = new OriginOrderGuard<string>();
+      const seen: string[] = [];
+      guard.updateValue('early', 5, () => seen.push('update'));
+      guard.initValue('early', 5, () => seen.push('init'));
+      guard.initValue('late', 5, () => seen.push('init'));
+      guard.updateValue('late', 5, () => seen.push('update'));
+      guard.updateValue('late', 4, () => seen.push('update'));
+      guard.initValue('late', 5, () => seen.push('init again'));
+      expect(seen).toEqual(['init', 'init']);
+      expect(warn).not.toHaveBeenCalled();
+    });
   });
 
   it('holds an update whose order is 0', () => {
@@ -79,8 +130,10 @@ describe('OriginOrderGuard', () => {
     const seen: number[] = [];
     guard.initValue('k', 2, () => seen.push(2));
     guard.initValue('k', 1, () => seen.push(1));
+    guard.initValue('k', 4, () => seen.push(4));
+    guard.updateValue('k', 3, () => seen.push(3));
     guard.dispose();
     guard.initValue('k', 1, () => seen.push(1));
-    expect(seen).toEqual([2, 1]);
+    expect(seen).toEqual([2, 4, 1]);
   });
 });

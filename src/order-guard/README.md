@@ -36,19 +36,25 @@ console.log(balance); // 70
 import { OriginOrderGuard } from '@youmenomi/ts-toolkit/order-guard';
 
 const guard = new OriginOrderGuard<string>();
-let players: string[] = [];
+let balance = 0;
 
 // 推播先到：還沒有初始資料，先保留
-guard.updateValue('table-1', 5, () => {
-  players = [...players, 'Amy'];
+guard.updateValue('balance', 5, () => {
+  balance = 70;
 });
 
 // 初始資料後到：先寫入，再套用剛才保留的更新
-guard.initValue('table-1', 4, () => {
-  players = ['Ben'];
+guard.initValue('balance', 4, () => {
+  balance = 100;
 });
-console.log(players); // ['Ben', 'Amy']
+console.log(balance); // 70
 ```
+
+## 適用的資料
+
+只適合**刷新式**的資料，也就是每筆更新都是完整的新值，例如「餘額是 70」。舊的更新過期就沒用了，所以可以直接忽略。
+
+「餘額加 10」這類**增量式**的更新少一筆就會算錯，聊天訊息則是晚到仍要顯示，都不能用這個工具。訊息請在存放資料的地方用編號去除重複，再依序號排序。
 
 ## API
 
@@ -62,18 +68,15 @@ console.log(players); // ['Ben', 'Amy']
 | `reset()`                                  | 忘記所有序號，重新開始                                      |
 | `dispose()`                                | 不再使用時呼叫，效果與 `reset()` 相同                       |
 
-### `new OriginOrderGuard<TKey>(mode?)`
+### `new OriginOrderGuard<TKey>()`
 
-| 參數               | 說明                                                                 |
-| ------------------ | -------------------------------------------------------------------- |
-| `'single'`（預設） | 初始資料到達前，只保留序號最大的一筆更新。適合新值直接取代舊值的資料 |
-| `'multi'`          | 保留全部更新，初始資料到達後依序套用。適合每一筆都不能少的增量更新   |
+適合更新可能比初始資料還早到的情況。初始資料到達前，只保留序號最大的一筆更新。
 
 除了 `updateValue`、`reset` 和 `dispose`，另有：
 
-| 方法                                     | 說明                                                                     |
-| ---------------------------------------- | ------------------------------------------------------------------------ |
-| `initValue(key, order, updater, group?)` | 寫入初始資料，再套用保留中較新的更新。已經初始化過時，等同 `updateValue` |
+| 方法                                     | 說明                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `initValue(key, order, updater, group?)` | 寫入初始資料，保留的更新比較新時再接著套用。已經初始化過時，`order` 比較大才會執行 `updater` |
 
 ### 共用參數
 
@@ -87,4 +90,5 @@ console.log(players); // ['Ben', 'Amy']
 ## 注意
 
 - 序號必須持續遞增。重新連線後序號會從頭開始的話，請先呼叫 `reset()`，否則新資料會被當成舊資料忽略。
-- `multi` 只補齊初始化之前的更新。初始化之後才晚到的舊更新仍會被忽略。
+- 會各自更新的資料要用不同的 `key`。例如餘額和等級共用一個 `key` 時，後到的等級會讓還沒套用的餘額被忽略。
+- 序號相同時只採用先到的。`OriginOrderGuard` 連續收到兩筆序號相同的更新時，會用 `console.warn` 提醒，因為第二筆可能是不同的資料。伺服器時間可能重複，有封包編號時請優先使用。
