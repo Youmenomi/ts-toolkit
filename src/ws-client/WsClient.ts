@@ -39,7 +39,7 @@ export class WsClient<Out, In, Wire = string> {
   /** Since the last stable connection. */
   private attemptCount = 0;
   private openedAt = 0;
-  /** Shared by all messages, as `stop()` ends them all. */
+  /** Shared by all messages of a connection, as they all end with it. */
   private encoding = new AbortController();
   private lastSend: Promise<unknown> = Promise.resolve();
 
@@ -88,6 +88,7 @@ export class WsClient<Out, In, Wire = string> {
   /** Replaces the connection by a new one, for example when it no longer responds. */
   reconnect() {
     if (this._state.state !== 'CONNECTED') return;
+    this.dropEncoding();
     this.discard();
     this.attemptCount = 0;
     void this.open(this.reconnectBackoff);
@@ -97,8 +98,7 @@ export class WsClient<Out, In, Wire = string> {
   stop(reason?: string) {
     if (this._state.state === 'DISCONNECTED') return;
     if (this.attempts) abortRetryFunction(this.attempts);
-    this.encoding.abort();
-    this.encoding = new AbortController();
+    this.dropEncoding();
     this.discard();
     this.setState({ state: 'DISCONNECTED', type: 'client_stopped', reason });
   }
@@ -118,7 +118,7 @@ export class WsClient<Out, In, Wire = string> {
       const raw = await untilAborted(signal, () =>
         this.options.codec.encode(message, signal),
       );
-      // The connection may have changed in the meantime.
+      // The connection may have started to close in the meantime.
       const ws = this.openWs;
       if (!ws) return this.notSendable();
       ws.send(raw as Parameters<WebSocket['send']>[0]);
@@ -256,6 +256,7 @@ export class WsClient<Out, In, Wire = string> {
 
   private handleClose(event: CloseEvent) {
     this.ws = undefined;
+    this.dropEncoding();
     if (this.options.reconnectOnClose?.(event)) {
       this.options.logger?.info?.('[ws-client] lost, reconnecting', event.code);
       const { minUptime = 5000 } = this.options;
@@ -268,6 +269,12 @@ export class WsClient<Out, In, Wire = string> {
     } else {
       this.setState({ state: 'DISCONNECTED', type: 'closed', cause: event });
     }
+  }
+
+  /** Ends the messages of the old connection, queued ones included, so none is sent on the next. */
+  private dropEncoding() {
+    this.encoding.abort();
+    this.encoding = new AbortController();
   }
 
   private discard() {

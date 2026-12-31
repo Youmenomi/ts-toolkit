@@ -552,16 +552,49 @@ describe('send()', () => {
     expect(signals[1].aborted).toBe(false);
   });
 
-  it('checks the connection again after encoding', async () => {
+  it('does not send on a connection that is closing', async () => {
     const { client, connect } = setup({ codec: slow({ a: 10 }) });
     await connect();
     const result = client.send('a');
     await wait(5);
-    client.reconnect();
+    FakeWebSocket.last.close();
     await wait(5);
-    expect(await result).toEqual({ ok: false, reason: 'connecting' });
-    client.stop();
+    expect(await result).toMatchObject({ ok: false });
+    expect(FakeWebSocket.last.sent).toEqual([]);
   });
+
+  // Otherwise a bet placed on the old connection could still reach the server on the new one.
+  it.each([
+    ['reconnect()', (client: WsClient<string, string>) => client.reconnect()],
+    ['a lost connection', () => FakeWebSocket.last.lose()],
+  ])(
+    'does not carry messages over to the next connection after %s',
+    async (_, replace) => {
+      const { client, connect } = setup({
+        codec: slow({ bet: 500, ping: 500 }),
+        reconnectOnClose: () => true,
+      });
+      await connect();
+      const results = Promise.all([
+        client.send('bet'),
+        client.send('queued'),
+        client.sendBypass('ping'),
+      ]);
+      await wait(100);
+      replace(client);
+      // Told at once, not when the encoder is done.
+      expect(await results).toEqual(
+        Array(3).fill({ ok: false, reason: 'connecting' }),
+      );
+      await wait(0);
+      FakeWebSocket.last.open();
+      await wait(0);
+      const next = client.send('next');
+      await wait(1000);
+      expect(await next).toEqual({ ok: true });
+      expect(FakeWebSocket.all.map(({ sent }) => sent)).toEqual([[], ['next']]);
+    },
+  );
 
   it('leaves no listener on the shared signal', async () => {
     const add = vi.spyOn(AbortSignal.prototype, 'addEventListener');
